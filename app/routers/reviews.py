@@ -10,9 +10,10 @@ from fastapi.responses import RedirectResponse
 from ..db import reviews
 from ..deps import current_user, require_user
 from ..services.github import list_repos, parse_repo_ref
-from ..services.llm import available_providers
 from ..services.review import run_review
 from ..templating import templates
+from ..config import settings
+from ..services.llm import available_providers, list_ollama_models
 
 router = APIRouter()
 
@@ -43,6 +44,7 @@ async def repos_page(request: Request, user: dict = Depends(require_user)):
         error = f"Не удалось получить список репозиториев: {e}"
     return templates.TemplateResponse(request, "repos.html", {
         "user": user, "repos": repos, "error": error, "providers": available_providers(),
+        "ollama_models": await list_ollama_models(),
     })
 
 
@@ -51,6 +53,7 @@ async def create_review(
     background: BackgroundTasks,
     repo: str = Form(...),
     provider: str = Form(...),
+    model: str = Form(""),
     user: dict = Depends(require_user),
 ):
     full_name = parse_repo_ref(repo)
@@ -59,12 +62,19 @@ async def create_review(
     if provider not in available_providers():
         raise HTTPException(400, "Выбранный LLM-провайдер не настроен")
 
+    used_model = settings.llm_providers[provider]["model"]
+    if provider == "ollama" and model:
+        if model not in await list_ollama_models():
+            raise HTTPException(400, "Выбранная модель Ollama недоступна")
+        used_model = model
+
     now = datetime.now(timezone.utc)
     result = await reviews.insert_one({
-        "user_id": user["_id"], "repo": full_name, "provider": provider,
+        "user_id": user["_id"], "repo": full_name, "provider": provider, "model": used_model,
         "status": "queued", "created_at": now, "updated_at": now,
     })
-    background.add_task(run_review, str(result.inserted_id), full_name, user["access_token"], provider)
+    background.add_task(run_review, str(result.inserted_id), full_name,
+                        user["access_token"], provider, used_model)
     return RedirectResponse(f"/reviews/{result.inserted_id}", status_code=303)
 
 
