@@ -1,4 +1,3 @@
-"""Настройки приложения: читаются из переменных окружения (.env)."""
 import os
 
 from dotenv import load_dotenv
@@ -8,6 +7,15 @@ load_dotenv()
 
 class Settings:
     base_url: str = os.getenv("BASE_URL", "http://localhost:8000").rstrip("/")
+    
+    ollama_url: str = os.getenv("OLLAMA_URL", "http://localhost:11434")
+    # запасной список, если Ollama не запущена и скачанные модели узнать нельзя
+    ollama_fallback_models: list = [
+        m.strip()
+        for m in os.getenv("OLLAMA_MODELS", "qwen2.5-coder:7b,llama3.2:3b").split(",")
+        if m.strip()
+    ]
+    
     secret_key: str = os.getenv("SECRET_KEY", "dev-secret-change-me")
 
     mongodb_uri: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
@@ -49,6 +57,27 @@ class Settings:
             "base_url": "https://models.github.ai/inference",
             "key": os.getenv("GITHUB_MODELS_TOKEN", ""),
             "model": os.getenv("GITHUB_MODELS_MODEL", "openai/gpt-4o-mini"),
+        },
+                "ollama": {
+            "label": "Ollama (локально)",
+            "kind": "openai",
+            "base_url": "http://localhost:11434/v1",
+            "key": "ollama",  # ключ не нужен, значение-заглушка
+            "model": os.getenv("OLLAMA_MODEL", "qwen2.5-coder:7b"),
+        },
+        "mistral": {
+            "label": "Mistral",
+            "kind": "openai",
+            "base_url": "https://api.mistral.ai/v1",
+            "key": os.getenv("MISTRAL_API_KEY", ""),
+            "model": os.getenv("MISTRAL_MODEL", "mistral-small-latest"),
+        },
+        "deepseek": {
+            "label": "DeepSeek",
+            "kind": "openai",
+            "base_url": "https://api.deepseek.com",
+            "key": os.getenv("DEEPSEEK_API_KEY", ""),
+            "model": os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
         },
     }
 
