@@ -23,11 +23,6 @@ uvicorn app.main:app --reload
 3. **Ключ хотя бы одного LLM-провайдера** (Gemini и Groq имеют бесплатные тарифы).
    Названия моделей в `.env` при необходимости обновите по документации провайдера.
 
-## Тесты
-
-```powershell
-pytest -q
-```
 
 ## Docker (опционально)
 
@@ -45,7 +40,6 @@ app/
   routers/           auth (OAuth), reviews (страницы и API)
   services/          github, static_analysis, llm, review (оркестрация)
   templates/, static/
-tests/
 ```
 
 ## Как это работает
