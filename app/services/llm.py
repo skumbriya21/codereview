@@ -19,13 +19,25 @@ def available_providers() -> dict[str, str]:
     """Провайдеры, для которых задан API-ключ: name -> label."""
     return {n: p["label"] for n, p in settings.llm_providers.items() if p["key"]}
 
+async def list_ollama_models() -> list[str]:
+    """Модели, скачанные в Ollama; если она недоступна, возвращает запасной список."""
+    try:
+        async with httpx.AsyncClient(timeout=3) as client:
+            resp = await client.get(f"{settings.ollama_url}/api/tags")
+            resp.raise_for_status()
+            names = [m["name"] for m in resp.json().get("models", [])]
+            return names or settings.ollama_fallback_models
+    except (httpx.HTTPError, ValueError, KeyError):
+        return settings.ollama_fallback_models
 
-async def generate(provider: str, prompt: str) -> str:
+async def generate(provider: str, prompt: str, model: str | None = None) -> str:
     cfg = settings.llm_providers.get(provider)
     if not cfg or not cfg["key"]:
         raise LLMError(f"Провайдер «{provider}» не настроен (нет API-ключа)")
+    if model:
+        cfg = {**cfg, "model": model}
     try:
-        async with httpx.AsyncClient(timeout=120) as client:
+        async with httpx.AsyncClient(timeout=1200) as client:
             if cfg["kind"] == "gemini":
                 return await _gemini(client, cfg, prompt)
             return await _openai_compatible(client, cfg, prompt)
